@@ -19,209 +19,14 @@ jobs:
           java-version: 17
       - name: Create project files
         run: |
-          mkdir -p www native
+          test -f www/index.html || { echo 'ไม่พบไฟล์ www/index.html ในที่เก็บ'; exit 1; }
+          mkdir -p native
           cat > package.json <<'END_OF_FILE_1'
           {"name":"mymusic","version":"1.0.0","private":true,"dependencies":{"@capacitor/android":"^6.1.2","@capacitor/core":"^6.1.2"},"devDependencies":{"@capacitor/cli":"^6.1.2"}}
           END_OF_FILE_1
           cat > capacitor.config.json <<'END_OF_FILE_2'
           {"appId":"com.mymusic.app","appName":"MyMusic","webDir":"www"}
           END_OF_FILE_2
-          cat > www/index.html <<'END_OF_FILE_3'
-          <!doctype html>
-          <html lang="th">
-          <head>
-          <meta charset="utf-8">
-          <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-          <title>เพลงของฉัน</title>
-          <style>
-          *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-          html,body{height:100%;margin:0}
-          body{background:#151124;color:#f2edff;font:16px/1.5 "Noto Sans Thai",sans-serif;display:flex;flex-direction:column}
-          [hidden]{display:none!important}
-          header{padding:14px 16px 4px;font-size:22px;font-weight:700}
-          main{flex:1;overflow:auto;padding:8px 16px 16px}
-          button,input,select{font:inherit;color:inherit}
-          input,select{width:100%;padding:11px;border-radius:10px;border:1px solid #372d5a;background:#201a37}
-          .b{display:block;width:100%;padding:11px;border-radius:10px;border:1px solid #372d5a;background:#201a37;text-align:center}
-          .p{background:#ffb454;color:#2a1800;border-color:#ffb454;font-weight:500}
-          .bar{display:flex;gap:8px}
-          .r{display:flex;gap:10px;align-items:center;padding:10px 2px;border-bottom:1px solid #372d5a}
-          .r.on .t{color:#ffb454}
-          .g{flex:1;min-width:0}
-          .t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500}
-          .s{font-size:14px;color:#a99fcb}
-          .i{width:44px;height:44px;border-radius:50%;border:0;background:none;font-size:18px;flex:none}
-          .on2{color:#ffb454}
-          nav{display:flex;background:#201a37;border-top:1px solid #372d5a}
-          nav button{flex:1;padding:13px 0;border:0;background:none;color:#a99fcb}
-          nav .on{color:#ffb454;box-shadow:inset 0 2px #ffb454}
-          #mini{display:none;align-items:center;gap:8px;padding:6px 12px;background:#201a37;border-top:1px solid #372d5a}
-          #mini.show{display:flex}
-          .big{text-align:center;margin:40px 0 8px;font-size:20px;font-weight:700}
-          .ctl{display:flex;justify-content:center;align-items:center;gap:6px;margin-top:8px}
-          .pp{width:64px;height:64px;background:#ffb454;color:#2a1800;font-size:22px}
-          input[type=range]{padding:0;accent-color:#ffb454}
-          #sh{position:fixed;inset:0;background:#0008;display:none;align-items:flex-end;z-index:5}
-          #sh.show{display:flex}
-          #sh>div{background:#201a37;width:100%;border-radius:16px 16px 0 0;padding:16px;max-height:70%;overflow:auto}
-          #toast{position:fixed;left:16px;right:16px;bottom:130px;background:#f2edff;color:#151124;padding:10px;border-radius:10px;text-align:center;pointer-events:none}
-          #toast:empty{display:none}
-          summary{list-style:none}
-          .st{display:flex;align-items:center}.st span{min-width:34px;text-align:center}
-          .sl{display:grid;grid-template-columns:70px 1fr 52px;gap:8px;align-items:center;margin:4px 0}
-          h2{font-size:18px;margin:14px 0 6px}
-          </style>
-          </head>
-          <body>
-          <header>เพลงของฉัน</header>
-          <main id="m"></main>
-          <div id="mini"></div>
-          <nav><button data-v="lib">คลังเพลง</button><button data-v="pl">เพลย์ลิสต์</button><button data-v="now">กำลังเล่น</button><button data-v="snd">ปรับเสียง</button></nav>
-          <div id="sh"></div>
-          <div id="toast"></div>
-          <script>
-          const $=s=>document.querySelector(s),esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-          const F={artist:'ศิลปิน',album:'อัลบั้ม',folder:'โฟลเดอร์',title:'ชื่อเพลง'};
-          const ld=()=>{try{return JSON.parse(localStorage.getItem('pl'))||[]}catch(e){return[]}},sv=()=>{try{localStorage.setItem('pl',JSON.stringify(PL))}catch(e){}};
-          let T=[],PL=ld(),view='lib',q='',op=null,L=[],Q=[],qi=-1,cur=null,shuf=0,rep=0,del=null,done=0,curPl=null,ctx=null,eq=null;
-          const A=new Audio();
-          const BANDS=[31,62,125,250,500,1000,2000,4000,8000,16000];
-          const PRE={'ปกติ':[0,0,0,0,0,0,0,0,0,0],'เบสแน่น':[6,5,4,2,0,0,0,0,0,0],'เสียงร้องชัด':[-2,-2,-1,0,2,3,3,2,0,-1],'เสียงแหลมใส':[0,0,0,0,0,1,2,4,5,6],'ร็อก':[4,3,2,0,-1,-1,1,3,4,4],'ป๊อป':[-1,0,2,3,3,2,0,-1,-1,-2],'แจ๊ส':[3,2,0,1,-1,-1,0,1,2,3]};
-          let S;try{S=JSON.parse(localStorage.getItem('snd'))}catch(e){}
-          S=Object.assign({on:0,g:BANDS.map(()=>0),pre:0,bal:0,spd:1,cmp:0},S||{});
-          const svS=()=>{try{localStorage.setItem('snd',JSON.stringify(S))}catch(e){}};
-          const cnt=t=>(curPl&&curPl.rc&&curPl.rc[t.id])||1;
-          function buildEq(){
-           if(ctx)return;
-           try{
-            ctx=new(window.AudioContext||window.webkitAudioContext)();
-            const src=ctx.createMediaElementSource(A);
-            eq={pre:ctx.createGain(),pan:ctx.createStereoPanner(),cmp:ctx.createDynamicsCompressor(),f:BANDS.map((f,i)=>{const b=ctx.createBiquadFilter();b.type=i==0?'lowshelf':i==9?'highshelf':'peaking';b.frequency.value=f;b.Q.value=1.1;return b})};
-            [src,eq.pre,...eq.f,eq.pan,eq.cmp,ctx.destination].reduce((a,b)=>(a.connect(b),b));
-           }catch(e){S.on=0;svS();ctx=null;eq=null;toast('เปิดการปรับเสียงไม่ได้')}
-          }
-          function applyEq(){
-           if(!eq)return;const o=S.on,c=eq.cmp,k=o&&S.cmp;
-           eq.f.forEach((b,i)=>b.gain.value=o?S.g[i]:0);
-           eq.pre.gain.value=o?Math.pow(10,S.pre/20):1;
-           eq.pan.pan.value=o?S.bal:0;
-           c.threshold.value=k?-24:0;c.ratio.value=k?8:1;c.knee.value=k?12:0;
-           if(ctx.state=='suspended')ctx.resume();
-          }
-          function sndIn(el){
-           const v=+el.value,b=el.dataset.b;
-           if(b!=null){S.g[+b]=v;$('#v'+b).textContent=v.toFixed(1)}
-           else if(el.id=='pre'){S.pre=v;$('#vp').textContent=v.toFixed(1)}
-           else if(el.id=='bal'){S.bal=v;$('#vb').textContent=v.toFixed(1)}
-           else if(el.id=='spd'){S.spd=v;A.defaultPlaybackRate=v;A.playbackRate=v;$('#vs').textContent=v.toFixed(2)}
-           else return;
-           applyEq();svS();
-          }
-          function sndHtml(){
-           const r=(id,lab,mn,mx,st,v,sp,txt,dt='')=>`<div class="sl"><span class="s">${lab}</span><input type="range" id="${id}" ${dt} min="${mn}" max="${mx}" step="${st}" value="${v}"><span class="s" id="${sp}">${txt}</span></div>`;
-           return `<button class="b${S.on?' p':''}" data-a="eqon">${S.on?'ปรับเสียง: เปิดอยู่ (แตะเพื่อปิด)':'ปรับเสียง: ปิดอยู่ (แตะเพื่อเปิด)'}</button><p class="s">ความเร็วเพลงใช้ได้เสมอ ส่วนอย่างอื่นต้องเปิดก่อน ถ้าเปิดแล้วไม่มีเสียง ให้ปิดแล้วเปิดแอปใหม่</p><select id="ps"><option value="">เลือกชุดเสียงสำเร็จรูป</option>${Object.keys(PRE).map(k=>`<option>${k}</option>`).join('')}</select><h2>อีควอไลเซอร์ 10 ช่วง (เดซิเบล)</h2>`+BANDS.map((f,i)=>r('e'+i,f>=1000?f/1000+' kHz':f+' Hz',-12,12,0.5,S.g[i],'v'+i,S.g[i].toFixed(1),`data-b="${i}"`)).join('')+'<h2>ปรับละเอียด</h2>'+r('pre','ความดังรวม',-12,6,0.5,S.pre,'vp',S.pre.toFixed(1))+r('bal','ซ้าย-ขวา',-1,1,0.1,S.bal,'vb',S.bal.toFixed(1))+r('spd','ความเร็วเพลง',0.5,2,0.05,S.spd,'vs',S.spd.toFixed(2))+`<button class="b${S.cmp?' p':''}" data-a="cmp" style="margin-top:8px">กันเสียงแตก: ${S.cmp?'เปิด':'ปิด'}</button><button class="b" data-a="rst" style="margin-top:8px">รีเซ็ตทั้งหมด</button>`;
-          }
-          const toast=m=>{const t=$('#toast');t.textContent=m;clearTimeout(toast.h);toast.h=setTimeout(()=>t.textContent='',3000)};
-          const fmt=s=>isFinite(s)?Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0'):'0:00';
-          const tr=p=>p.type=='auto'?T.filter(t=>(t[p.f]||'').toLowerCase().includes(p.v.toLowerCase())):p.ids.map(i=>T.find(t=>t.id==i)).filter(Boolean);
-          const row=(t,i,pl=1)=>`<div class="r${cur&&cur.id==t.id?' on':''}" data-a="p" data-i="${i}"><div class="g"><div class="t">${esc(t.title)}</div><div class="s">${esc([t.artist,t.album].filter(Boolean).join(' – ')||'ไม่ทราบศิลปิน')}</div></div>${pl?`<button class="i" data-a="add" data-id="${t.id}">＋</button>`:''}</div>`;
-          const row2=(t,i,p)=>`<div class="r${cur&&cur.id==t.id?' on':''}" data-a="p" data-i="${i}"><div class="g"><div class="t">${esc(t.title)}</div><div class="s">${esc(t.artist||'ไม่ทราบศิลปิน')}</div></div>${p.type=='manual'?(i?`<button class="i" data-a="up" data-id="${t.id}">▲</button>`:'')+`<button class="i" data-a="rm" data-id="${t.id}">✕</button>`:''}<div class="st"><button class="i" data-a="cm" data-id="${t.id}">−</button><span>${(p.rc&&p.rc[t.id])||1} รอบ</span><button class="i" data-a="cp" data-id="${t.id}">＋</button></div></div>`;
-          function lst(){L=T.filter(t=>!q||(t.title+' '+t.artist+' '+t.album).toLowerCase().includes(q));$('#ls').innerHTML=L.length?L.map((t,i)=>row(t,i)).join(''):'<p class="s">ไม่พบเพลงที่ค้นหา</p>'}
-          function render(){
-           const m=$('#m'),y=m.scrollTop;
-           document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v==view));
-           if(view=='lib'){
-            m.innerHTML='<button class="b p" data-a="scan">สแกนเพลงใหม่</button>'+(T.length?`<input type="search" id="q" placeholder="ค้นหาเพลง ศิลปิน อัลบั้ม" value="${esc(q)}" style="margin:10px 0"><div id="ls"></div>`:'<p>ยังไม่พบเพลงในเครื่อง</p><p class="s">กดสแกนเพลงใหม่ แล้วอนุญาตให้แอปเข้าถึงเพลง</p>');
-            if(T.length)lst();
-           }else if(view=='pl'){
-            const p=op&&PL.find(x=>x.id==op);
-            if(op&&!p){op=null;return render()}
-            if(p){
-             L=tr(p);
-             m.innerHTML=`<div class="bar"><button class="b" data-a="back">‹ กลับ</button><button class="b" data-a="del" data-id="${p.id}">${del==p.id?'แตะอีกครั้งเพื่อลบ':'ลบเพลย์ลิสต์'}</button></div><h2>${esc(p.name)}</h2><p class="s">${p.type=='auto'?`เข้าอัตโนมัติ เมื่อ${F[p.f]}มีคำว่า “${esc(p.v)}”`:'เลือกเพลงเอง'}<br>${L.length} เพลง</p>`+(L.length?'<button class="b p" data-a="pa" style="margin:6px 0">เล่นทั้งหมดตามจำนวนรอบ</button>':'')+L.map((t,i)=>row2(t,i,p)).join('');
-            }else m.innerHTML=`<details${PL.length?'':' open'}><summary class="b">สร้างเพลย์ลิสต์ใหม่</summary><div style="display:grid;gap:8px;margin:10px 0"><input type="text" id="pn" placeholder="ชื่อเพลย์ลิสต์"><select id="pt"><option value="manual">เลือกเพลงเอง</option><option value="auto">เข้าอัตโนมัติตามกฎ</option></select><div id="ru" hidden style="display:grid;gap:8px"><select id="pf">${Object.entries(F).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select><input type="text" id="pv" placeholder="คำที่ต้องมี เช่น ชื่อศิลปิน"></div><button class="b p" data-a="mk">สร้างเพลย์ลิสต์</button></div></details>`+(PL.length?PL.map(p=>`<div class="r" data-a="o" data-id="${p.id}"><div class="g"><div class="t">${esc(p.name)}</div><div class="s">${p.type=='auto'?'อัตโนมัติ':'เลือกเอง'}, ${tr(p).length} เพลง</div></div></div>`).join(''):'<p class="s">ยังไม่มีเพลย์ลิสต์ ตั้งแบบอัตโนมัติไว้ แล้วเพลงที่ตรงกฎจะเข้ามาเอง</p>');
-           }else if(view=='snd'){
-            m.innerHTML=sndHtml();
-           }else{
-            m.innerHTML=cur?`<div class="big">${esc(cur.title)}</div><p class="s" style="text-align:center">${esc(cur.artist||'ไม่ทราบศิลปิน')}</p><p class="s" id="rd" style="text-align:center;margin:0"></p><input type="range" id="sk" min="0" max="1000" value="0"><div class="s" style="display:flex;justify-content:space-between"><span id="t1">0:00</span><span id="t2">0:00</span></div><div class="ctl"><button class="i${shuf?' on2':''}" data-a="sh">⇄</button><button class="i" data-a="pv">⏮︎</button><button class="i pp" id="pp" data-a="pp"></button><button class="i" data-a="nx">⏭︎</button><button class="i${rep?' on2':''}" data-a="rp">↻</button></div>`:'<p>ยังไม่ได้เลือกเพลง</p><p class="s">เปิดคลังเพลง แล้วแตะเพลงที่ต้องการฟัง</p>';
-           }
-           mini();upd();m.scrollTop=y;
-          }
-          function mini(){const e=$('#mini');e.classList.toggle('show',!!cur&&view!='now');if(cur)e.innerHTML=`<div class="g" data-a="now"><div class="t">${esc(cur.title)}</div><div class="s">${esc(cur.artist)}</div></div><button class="i" id="pp2" data-a="pp"></button>`}
-          function upd(){
-           const p=A.paused?'▶︎':'❚❚';['#pp','#pp2'].forEach(s=>{const e=$(s);if(e)e.textContent=p});
-           const k=$('#sk');if(k&&document.activeElement!=k)k.value=A.duration?A.currentTime/A.duration*1000:0;
-           const rd=$('#rd');if(rd&&cur)rd.textContent=cnt(cur)>1?'รอบที่ '+(done+1)+' จาก '+cnt(cur):'';
-           const a=$('#t1');if(a){a.textContent=fmt(A.currentTime);$('#t2').textContent=fmt(A.duration)}
-          }
-          function play(i,l,pl){
-           if(l){Q=l;curPl=pl||null}const t=Q[i];if(!t)return;qi=i;cur=t;done=0;
-           if(S.on){buildEq();applyEq()}
-           A.src=Capacitor.convertFileSrc(t.path.split('/').map(encodeURIComponent).join('/'));
-           A.defaultPlaybackRate=S.spd;A.playbackRate=S.spd;
-           A.play().catch(()=>toast('เล่นเพลงนี้ไม่ได้'));render();
-          }
-          const nx=()=>{if(!Q.length)return;let i=shuf?Math.floor(Math.random()*Q.length):qi+1;if(i>=Q.length){if(!rep)return upd();i=0}play(i)};
-          const pv=()=>{if(A.currentTime>3)A.currentTime=0;else play(Math.max(0,qi-1))};
-          A.onplay=A.onpause=A.ontimeupdate=A.onloadedmetadata=upd;A.onended=()=>{done++;if(cur&&done<cnt(cur)){A.currentTime=0;A.play();upd();return}nx()};A.onerror=()=>toast('เปิดไฟล์เพลงไม่ได้');
-          async function scan(){
-           toast('กำลังสแกนเพลง...');
-           try{
-            const r=await Capacitor.Plugins.MusicScan.scan();
-            T=r.tracks.filter(t=>t.duration>=30000).map(t=>{const p=t.path.split('/'),u=x=>!x||x=='<unknown>'?'':x;return{id:t.id,title:t.title||p[p.length-1],artist:u(t.artist),album:u(t.album),folder:p[p.length-2]||'',path:t.path}}).sort((a,b)=>a.title.localeCompare(b.title,'th'));
-            toast('พบเพลง '+T.length+' เพลง');
-           }catch(e){toast('สแกนไม่ได้ ต้องอนุญาตให้แอปเข้าถึงเพลงในตั้งค่าเครื่อง')}
-           render();
-          }
-          function mk(){
-           const n=$('#pn').value.trim(),ty=$('#pt').value,v=$('#pv').value.trim();
-           if(!n)return toast('ตั้งชื่อเพลย์ลิสต์ก่อน');
-           if(ty=='auto'&&!v)return toast('ใส่คำที่ต้องการให้เพลงตรงกับกฎ');
-           PL.push({id:Date.now().toString(36),name:n,type:ty,f:$('#pf').value,v,ids:[]});sv();render();
-          }
-          function sheet(id){
-           const ms=PL.filter(p=>p.type=='manual'),s=$('#sh');
-           s.innerHTML='<div><h2>เพิ่มเข้าเพลย์ลิสต์</h2>'+(ms.length?ms.map(p=>`<div class="r" data-a="pick" data-pid="${p.id}" data-id="${id}"><div class="g t">${esc(p.name)}</div></div>`).join(''):'<p class="s">ยังไม่มีเพลย์ลิสต์แบบเลือกเพลงเอง สร้างในแท็บเพลย์ลิสต์ก่อน</p>')+'</div>';
-           s.classList.add('show');
-          }
-          document.addEventListener('click',e=>{
-           if(e.target.id=='sh')return $('#sh').classList.remove('show');
-           const v=e.target.closest('[data-v]');if(v){view=v.dataset.v;op=null;render();return void($('#m').scrollTop=0)}
-           const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a,d=b.dataset;
-           if(a=='scan')scan();
-           else if(a=='p')play(+d.i,L,view=='pl'?PL.find(x=>x.id==op):null);
-           else if(a=='add')sheet(d.id);
-           else if(a=='pick'){const p=PL.find(x=>x.id==d.pid);if(p&&!p.ids.includes(d.id))p.ids.push(d.id);sv();$('#sh').classList.remove('show');toast('เพิ่มแล้ว')}
-           else if(a=='pp'){if(cur)A.paused?A.play():A.pause()}
-           else if(a=='nx')nx();
-           else if(a=='pv')pv();
-           else if(a=='sh'){shuf=!shuf;render()}
-           else if(a=='rp'){rep=!rep;render()}
-           else if(a=='now'){view='now';render()}
-           else if(a=='o'){op=d.id;del=null;render();$('#m').scrollTop=0}
-           else if(a=='back'){op=null;render()}
-           else if(a=='del'){if(del==d.id){PL=PL.filter(p=>p.id!=d.id);sv();op=null;del=null}else del=d.id;render()}
-           else if(a=='pa'){const p=PL.find(x=>x.id==op);play(0,L,p)}
-           else if(a=='cm'||a=='cp'){const p=PL.find(x=>x.id==op);p.rc=p.rc||{};p.rc[d.id]=Math.min(99,Math.max(1,(p.rc[d.id]||1)+(a=='cp'?1:-1)));sv();render()}
-           else if(a=='up'||a=='rm'){const p=PL.find(x=>x.id==op),k=p.ids.indexOf(d.id);if(a=='up'&&k>0){const z=p.ids[k-1];p.ids[k-1]=p.ids[k];p.ids[k]=z}if(a=='rm'&&k>=0)p.ids.splice(k,1);sv();render()}
-           else if(a=='eqon'){S.on=S.on?0:1;if(S.on)buildEq();applyEq();svS();render()}
-           else if(a=='cmp'){S.cmp=S.cmp?0:1;applyEq();svS();render()}
-           else if(a=='rst'){S.g=BANDS.map(()=>0);S.pre=0;S.bal=0;S.spd=1;S.cmp=0;A.defaultPlaybackRate=1;A.playbackRate=1;applyEq();svS();render()}
-           else if(a=='mk')mk();
-          });
-          document.addEventListener('input',e=>{
-           if(e.target.id=='q'){q=e.target.value.toLowerCase();lst()}
-           else if(e.target.id=='sk'){if(A.duration)A.currentTime=e.target.value/1000*A.duration}else sndIn(e.target);
-          });
-          document.addEventListener('change',e=>{
-           if(e.target.id=='pt')$('#ru').hidden=e.target.value!='auto';
-           if(e.target.id=='ps'&&PRE[e.target.value]){S.g=[...PRE[e.target.value]];applyEq();svS();render()}
-          });
-          render();scan();
-          </script>
-          </body>
-          </html>
-          END_OF_FILE_3
           cat > native/MusicScanPlugin.java <<'END_OF_FILE_4'
           package com.mymusic.app;
 
@@ -263,4 +68,90 @@ jobs:
 
               @PermissionCallback
               private void afterPermission(PluginCall call) {
-       
+                  if (getPermissionState(permAlias()) == PermissionState.GRANTED) {
+                      doScan(call);
+                  } else {
+                      call.reject("permission denied");
+                  }
+              }
+
+              private void doScan(PluginCall call) {
+                  try {
+                      String[] proj = {
+                          MediaStore.Audio.Media._ID,
+                          MediaStore.Audio.Media.TITLE,
+                          MediaStore.Audio.Media.ARTIST,
+                          MediaStore.Audio.Media.ALBUM,
+                          MediaStore.Audio.Media.DURATION,
+                          MediaStore.Audio.Media.DATA
+                      };
+                      String sel = MediaStore.Audio.Media.IS_MUSIC + " != 0";
+                      JSArray out = new JSArray();
+                      Cursor c = getContext().getContentResolver().query(
+                          MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, proj, sel, null, null);
+                      if (c != null) {
+                          try {
+                              while (c.moveToNext()) {
+                                  String path = c.getString(5);
+                                  if (path == null) continue;
+                                  JSObject o = new JSObject();
+                                  o.put("id", String.valueOf(c.getLong(0)));
+                                  o.put("title", c.getString(1));
+                                  o.put("artist", c.getString(2));
+                                  o.put("album", c.getString(3));
+                                  o.put("duration", c.getLong(4));
+                                  o.put("path", path);
+                                  out.put(o);
+                              }
+                          } finally {
+                              c.close();
+                          }
+                      }
+                      JSObject res = new JSObject();
+                      res.put("tracks", out);
+                      call.resolve(res);
+                  } catch (Exception e) {
+                      call.reject("scan failed: " + e.getMessage());
+                  }
+              }
+          }
+          END_OF_FILE_4
+          cat > native/MainActivity.java <<'END_OF_FILE_5'
+          package com.mymusic.app;
+
+          import android.os.Bundle;
+          import com.getcapacitor.BridgeActivity;
+
+          public class MainActivity extends BridgeActivity {
+              @Override
+              public void onCreate(Bundle savedInstanceState) {
+                  registerPlugin(MusicScanPlugin.class);
+                  super.onCreate(savedInstanceState);
+                  getBridge().getWebView().getSettings().setMediaPlaybackRequiresUserGesture(false);
+              }
+          }
+          END_OF_FILE_5
+      - name: Add Android project
+        run: |
+          npm install
+          npx cap add android
+          cp native/*.java android/app/src/main/java/com/mymusic/app/
+          sed -i 's#<application#<uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />\n    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />\n    <application#' android/app/src/main/AndroidManifest.xml
+          sed -i 's#>MyMusic<#>เพลงของฉัน<#' android/app/src/main/res/values/strings.xml
+          npx cap sync android
+      - name: Use fixed signing key
+        run: |
+          mkdir -p ~/.android
+          echo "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" | base64 -d > ~/.android/debug.keystore
+      - name: Build APK
+        run: |
+          cd android
+          ./gradlew assembleDebug --no-daemon
+      - name: Publish APK
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: apk-${{ github.run_number }}
+          name: เพลงของฉัน (build ${{ github.run_number }})
+          files: android/app/build/outputs/apk/debug/app-debug.apk
+
+      
