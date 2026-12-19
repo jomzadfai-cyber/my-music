@@ -1,7 +1,11 @@
-# สร้างไฟล์ APK ของแอปเพลงของฉัน: วางไฟล์นี้ที่ .github/workflows/build.yml
+# สร้าง APK ของแอป GAGAHERO: วางไฟล์นี้ที่ .github/workflows/build.yml
 name: Build APK
 on:
   push:
+    paths:
+      - '.github/workflows/build.yml'
+      - 'www/**'
+      - 'native/**'
   workflow_dispatch:
 permissions:
   contents: write
@@ -19,104 +23,16 @@ jobs:
           java-version: 17
       - name: Create project files
         run: |
-          test -f www/index.html || { echo 'ไม่พบไฟล์ www/index.html ในที่เก็บ'; exit 1; }
-          mkdir -p native
+          for f in www/index.html native/MusicScanPlugin.java native/MediaService.java; do
+            test -f "$f" || { echo "ไม่พบไฟล์ $f ในที่เก็บ"; exit 1; }
+          done
           cat > package.json <<'END_OF_FILE_1'
           {"name":"mymusic","version":"1.0.0","private":true,"dependencies":{"@capacitor/android":"^6.1.2","@capacitor/core":"^6.1.2"},"devDependencies":{"@capacitor/cli":"^6.1.2"}}
           END_OF_FILE_1
           cat > capacitor.config.json <<'END_OF_FILE_2'
           {"appId":"com.mymusic.app","appName":"MyMusic","webDir":"www"}
           END_OF_FILE_2
-          cat > native/MusicScanPlugin.java <<'END_OF_FILE_4'
-          package com.mymusic.app;
-
-          import android.Manifest;
-          import android.database.Cursor;
-          import android.os.Build;
-          import android.provider.MediaStore;
-          import com.getcapacitor.JSArray;
-          import com.getcapacitor.JSObject;
-          import com.getcapacitor.PermissionState;
-          import com.getcapacitor.Plugin;
-          import com.getcapacitor.PluginCall;
-          import com.getcapacitor.PluginMethod;
-          import com.getcapacitor.annotation.CapacitorPlugin;
-          import com.getcapacitor.annotation.Permission;
-          import com.getcapacitor.annotation.PermissionCallback;
-
-          @CapacitorPlugin(
-              name = "MusicScan",
-              permissions = {
-                  @Permission(alias = "audio", strings = { Manifest.permission.READ_MEDIA_AUDIO }),
-                  @Permission(alias = "legacy", strings = { Manifest.permission.READ_EXTERNAL_STORAGE })
-              }
-          )
-          public class MusicScanPlugin extends Plugin {
-
-              private String permAlias() {
-                  return Build.VERSION.SDK_INT >= 33 ? "audio" : "legacy";
-              }
-
-              @PluginMethod
-              public void scan(PluginCall call) {
-                  if (getPermissionState(permAlias()) != PermissionState.GRANTED) {
-                      requestPermissionForAlias(permAlias(), call, "afterPermission");
-                  } else {
-                      doScan(call);
-                  }
-              }
-
-              @PermissionCallback
-              private void afterPermission(PluginCall call) {
-                  if (getPermissionState(permAlias()) == PermissionState.GRANTED) {
-                      doScan(call);
-                  } else {
-                      call.reject("permission denied");
-                  }
-              }
-
-              private void doScan(PluginCall call) {
-                  try {
-                      String[] proj = {
-                          MediaStore.Audio.Media._ID,
-                          MediaStore.Audio.Media.TITLE,
-                          MediaStore.Audio.Media.ARTIST,
-                          MediaStore.Audio.Media.ALBUM,
-                          MediaStore.Audio.Media.DURATION,
-                          MediaStore.Audio.Media.DATA
-                      };
-                      String sel = MediaStore.Audio.Media.IS_MUSIC + " != 0";
-                      JSArray out = new JSArray();
-                      Cursor c = getContext().getContentResolver().query(
-                          MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, proj, sel, null, null);
-                      if (c != null) {
-                          try {
-                              while (c.moveToNext()) {
-                                  String path = c.getString(5);
-                                  if (path == null) continue;
-                                  JSObject o = new JSObject();
-                                  o.put("id", String.valueOf(c.getLong(0)));
-                                  o.put("title", c.getString(1));
-                                  o.put("artist", c.getString(2));
-                                  o.put("album", c.getString(3));
-                                  o.put("duration", c.getLong(4));
-                                  o.put("path", path);
-                                  out.put(o);
-                              }
-                          } finally {
-                              c.close();
-                          }
-                      }
-                      JSObject res = new JSObject();
-                      res.put("tracks", out);
-                      call.resolve(res);
-                  } catch (Exception e) {
-                      call.reject("scan failed: " + e.getMessage());
-                  }
-              }
-          }
-          END_OF_FILE_4
-          cat > native/MainActivity.java <<'END_OF_FILE_5'
+          cat > native/MainActivity.java <<'END_OF_FILE_3'
           package com.mymusic.app;
 
           import android.os.Bundle;
@@ -130,14 +46,73 @@ jobs:
                   getBridge().getWebView().getSettings().setMediaPlaybackRequiresUserGesture(false);
               }
           }
-          END_OF_FILE_5
+          END_OF_FILE_3
       - name: Add Android project
         run: |
           npm install
           npx cap add android
           cp native/*.java android/app/src/main/java/com/mymusic/app/
-          sed -i 's#<application#<uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />\n    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />\n    <application#' android/app/src/main/AndroidManifest.xml
-          sed -i 's#>MyMusic<#>เพลงของฉัน<#' android/app/src/main/res/values/strings.xml
+          R=android/app/src/main/res
+          M=android/app/src/main/AndroidManifest.xml
+          mkdir -p $R/drawable $R/values $R/mipmap-anydpi-v26
+          cat > $R/values/gh_colors.xml <<'END_OF_FILE_4'
+          <?xml version="1.0" encoding="utf-8"?>
+          <resources>
+              <color name="gh_bg">#FFB454</color>
+          </resources>
+          END_OF_FILE_4
+          cat > $R/drawable/gh_fg.xml <<'END_OF_FILE_5'
+          <?xml version="1.0" encoding="utf-8"?>
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="108dp"
+              android:height="108dp"
+              android:viewportWidth="108"
+              android:viewportHeight="108">
+              <path
+                  android:pathData="M67.02,43.07 A17,17 0 1 0 71,54 L65,54"
+                  android:strokeColor="#1E1636"
+                  android:strokeWidth="5.5"
+                  android:strokeLineCap="round"
+                  android:strokeLineJoin="round" />
+              <path
+                  android:pathData="M54,47 L55.57,51.84 L60.66,51.84 L56.54,54.83 L58.11,59.66 L54,56.67 L49.89,59.66 L51.46,54.83 L47.34,51.84 L52.43,51.84 Z"
+                  android:fillColor="#1E1636" />
+              <path
+                  android:pathData="M75.75,43.86 A24,24 0 0 1 75.75,64.14 M32.25,43.86 A24,24 0 0 0 32.25,64.14"
+                  android:strokeColor="#1E1636"
+                  android:strokeAlpha="0.6"
+                  android:strokeWidth="2.5"
+                  android:strokeLineCap="round" />
+          </vector>
+          END_OF_FILE_5
+          cat > $R/drawable/ic_stat_gh.xml <<'END_OF_FILE_6'
+          <?xml version="1.0" encoding="utf-8"?>
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="24dp"
+              android:height="24dp"
+              android:viewportWidth="24"
+              android:viewportHeight="24">
+              <path
+                  android:pathData="M12,6 L13.35,10.15 L17.71,10.15 L14.18,12.71 L15.53,16.85 L12,14.29 L8.47,16.85 L9.82,12.71 L6.29,10.15 L10.65,10.15 Z"
+                  android:fillColor="#FFFFFF" />
+              <path
+                  android:pathData="M19.79,7.5 A9,9 0 0 1 19.79,16.5 M4.21,7.5 A9,9 0 0 0 4.21,16.5"
+                  android:strokeColor="#FFFFFF"
+                  android:strokeWidth="1.5"
+                  android:strokeLineCap="round" />
+          </vector>
+          END_OF_FILE_6
+          cat > $R/mipmap-anydpi-v26/ic_launcher.xml <<'END_OF_FILE_7'
+          <?xml version="1.0" encoding="utf-8"?>
+          <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+              <background android:drawable="@color/gh_bg" />
+              <foreground android:drawable="@drawable/gh_fg" />
+          </adaptive-icon>
+          END_OF_FILE_7
+          cp $R/mipmap-anydpi-v26/ic_launcher.xml $R/mipmap-anydpi-v26/ic_launcher_round.xml
+          sed -i 's#<application#<uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />\n    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />\n    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\n    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />\n    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />\n    <application#' $M
+          sed -i 's#</application>#    <service android:name=".MediaService" android:exported="false" android:foregroundServiceType="mediaPlayback" />\n    </application>#' $M
+          sed -i 's#>MyMusic<#>GAGAHERO<#' $R/values/strings.xml
           npx cap sync android
       - name: Use fixed signing key
         run: |
@@ -151,7 +126,5 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: apk-${{ github.run_number }}
-          name: เพลงของฉัน (build ${{ github.run_number }})
+          name: GAGAHERO (build ${{ github.run_number }})
           files: android/app/build/outputs/apk/debug/app-debug.apk
-
-      
