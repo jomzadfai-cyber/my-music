@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>เพลงของฉัน</title>
+<title>GAGAHERO</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{height:100%;margin:0}
@@ -44,7 +44,7 @@ h2{font-size:18px;margin:14px 0 6px}
 </style>
 </head>
 <body>
-<header>เพลงของฉัน</header>
+<header>GAGAHERO</header>
 <main id="m"></main>
 <div id="mini"></div>
 <nav><button data-v="lib">คลังเพลง</button><button data-v="pl">เพลย์ลิสต์</button><button data-v="now">กำลังเล่น</button><button data-v="snd">ปรับเสียง</button></nav>
@@ -130,11 +130,14 @@ function play(i,l,pl){
  if(S.on){buildEq();applyEq()}
  A.src=Capacitor.convertFileSrc(t.path.split('/').map(encodeURIComponent).join('/'));
  A.defaultPlaybackRate=S.spd;A.playbackRate=S.spd;
- A.play().catch(()=>toast('เล่นเพลงนี้ไม่ได้'));render();
+ A.play().catch(()=>toast('เล่นเพลงนี้ไม่ได้'));syncNow();render();
 }
 const nx=()=>{if(!Q.length)return;let i=shuf?Math.floor(Math.random()*Q.length):qi+1;if(i>=Q.length){if(!rep)return upd();i=0}play(i)};
 const pv=()=>{if(A.currentTime>3)A.currentTime=0;else play(Math.max(0,qi-1))};
-A.onplay=A.onpause=A.ontimeupdate=A.onloadedmetadata=upd;A.onended=()=>{done++;if(cur&&done<cnt(cur)){A.currentTime=0;A.play();upd();return}nx()};A.onerror=()=>toast('เปิดไฟล์เพลงไม่ได้');
+const MS=()=>Capacitor.Plugins.MusicScan;let syT;
+function syncNow(){clearTimeout(syT);syT=setTimeout(()=>{try{if(cur)MS().setNowPlaying({title:cur.title,artist:cur.artist||'',playing:!A.paused})}catch(e){}},300)}
+A.ontimeupdate=A.onloadedmetadata=upd;A.onplay=A.onpause=()=>{upd();syncNow()};A.onended=()=>{done++;if(cur&&done<cnt(cur)){A.currentTime=0;A.play();upd();return}nx()};A.onerror=()=>toast('เปิดไฟล์เพลงไม่ได้');
+try{MS().addListener('mediaCommand',e=>{const c=e.action;if(c=='play')A.play().catch(()=>{});else if(c=='pause')A.pause();else if(c=='next')nx();else if(c=='prev')pv()})}catch(err){}
 async function scan(){
  toast('กำลังสแกนเพลง...');
  try{
@@ -188,7 +191,7 @@ document.addEventListener('change',e=>{
  if(e.target.id=='pt')$('#ru').hidden=e.target.value!='auto';
  if(e.target.id=='ps'&&PRE[e.target.value]){S.g=[...PRE[e.target.value]];applyEq();svS();render()}
 });
-render();scan();
+render();scan().then(()=>{try{MS().askNotif()}catch(e){}});
 </script>
 </body>
 </html>
